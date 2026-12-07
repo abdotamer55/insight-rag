@@ -1,154 +1,254 @@
 <!doctype html>
 <html dir="rtl" lang="ar"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Insight RAG</title>
+<title>Tally</title>
 <style>
+  /* Cairo, served from web/static/fonts/ so the page needs no internet.
+     One variable file per subset: the weight range covers every weight the page
+     uses (400 body, 600 labels, 700 pills, 800 marks). The unicode-range keeps
+     Latin and Arabic on the same family: an "EGP" or a card id inside an Arabic
+     sentence stays in Cairo instead of dropping to a system font. */
+  @font-face{font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:swap;
+    src:url("/static/fonts/cairo-arabic.woff2") format("woff2");
+    unicode-range:U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;}
+  @font-face{font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:swap;
+    src:url("/static/fonts/cairo-latin.woff2") format("woff2");
+    unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
   :root{--navy:#12263f;--teal:#0f9b8e;--teal-l:#e6f6f4;--ink:#16202b;--muted:#6b7a8c;
         --line:#e3e8ee;--bg:#f5f7fa;--card:#fff}
   *{box-sizing:border-box}
   [hidden]{display:none !important}
-  body{margin:0;background:var(--bg);color:var(--ink);
-       font-family:'Segoe UI',Tahoma,'Noto Kufi Arabic',Arial,sans-serif}
-  .top{display:flex;align-items:center;justify-content:space-between;padding:15px 26px;
-       background:var(--card);border-bottom:1px solid var(--line)}
-  .brand{display:flex;align-items:center;gap:10px}
-  .logo{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,var(--navy),var(--teal))}
-  .brand b{font-size:16px}
-  .pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .pill{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:#fbfcfe}
-  .pill.on{color:#0a6f66;background:var(--teal-l);border-color:#bfe6e1}
-  .page{max-width:1340px;margin:0 auto;padding:20px 26px 24px}
-  .hero{text-align:center;padding:8px 0 16px}
-  .eyebrow{font-size:11.5px;color:var(--teal);letter-spacing:.4px;margin-bottom:7px}
-  h1{font-size:22px;margin:0 0 16px;color:var(--navy)}
-  .ask{max-width:900px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:16px;
-       box-shadow:0 8px 26px rgba(18,38,63,.09);display:flex;align-items:center;gap:12px;padding:15px 17px}
-  .ask .ph{flex:1;text-align:right;color:#9aa7b6;font-size:15px}
-  .ask .send{width:40px;height:40px;border-radius:12px;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:17px}
-  .sug{display:flex;gap:8px;justify-content:center;margin:12px 0 0;flex-wrap:wrap}
-  .sug span{font-size:11.5px;color:#43536a;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
-  .wrap{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start;margin-top:20px}
-  .qrow{display:flex;justify-content:flex-start;margin-bottom:12px}
-  .q{background:var(--navy);color:#fff;border-radius:14px 14px 4px 14px;padding:11px 16px;font-size:14px;max-width:85%}
-  .answer{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 6px 22px rgba(18,38,63,.06)}
-  .ahead{display:flex;align-items:center;gap:8px;margin-bottom:11px;flex-wrap:wrap}
-  .ok{font-size:11.5px;font-weight:700;color:#0a6f66;background:var(--teal-l);border:1px solid #bfe6e1;border-radius:999px;padding:4px 10px}
-  .rounds{font-size:11.5px;color:var(--muted)}
-  .ans{font-size:15px;line-height:2;margin:0 0 12px}
-  .cite{display:inline-block;direction:ltr;font-size:11px;font-weight:700;color:var(--navy);background:#eef3f9;
-        border:1px solid #d6e2ef;border-radius:6px;padding:1px 6px;margin:0 3px;vertical-align:middle}
-  .ev{background:#fafbfd;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;color:#3c4a5a;margin-bottom:10px}
-  .ev b{color:var(--navy)}
-  .ev b,.so b{display:block;margin-bottom:5px}
-  .ltr-body{direction:ltr;unicode-bidi:isolate;display:inline-block;text-align:left}
-  .so{border-right:3px solid var(--teal);padding:2px 11px 2px 0;font-size:13px;color:#2b3a4a}
-  .afoot{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
-  .chip{font-size:11.5px;color:#43536a;background:#f3f6fa;border:1px solid var(--line);border-radius:999px;padding:5px 10px}
-  .chip.ltr{direction:ltr}
-  .trace{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 14px;background:#fff;
-         border:1px solid var(--line);border-radius:12px;font-size:11.5px;color:#43536a;flex-wrap:wrap}
-  .trace b{color:var(--navy)}
-  .arw{color:#b6c2d1}
-  .side{display:flex;flex-direction:column;gap:10px}
-  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 6px 22px rgba(18,38,63,.06)}
-  .phead{display:flex;align-items:center;justify-content:space-between;padding:11px 15px;border-bottom:1px solid var(--line);background:#fbfcfe}
-  .phead b{font-size:12.5px}
-  .phead span{font-size:11px;color:var(--muted)}
-  .pfoot{padding:9px 15px;border-top:1px solid var(--line);font-size:10.5px;color:var(--muted);background:#fbfcfe}
-  .note{font-size:10.5px;color:var(--muted);padding:0 3px;line-height:1.9}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;
+       font-family:'Cairo','Segoe UI',Tahoma,'Noto Kufi Arabic',Arial,sans-serif;overflow:hidden}
 
-  /* ---------- live page: states and controls (same palette) ---------- */
-  body.state-idle .page{padding-top:88px}
-  .selwrap{position:relative;display:inline-flex;align-items:center;padding:0 10px}
+  /* ---------------- top bar ---------------- */
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 22px;
+       background:var(--card);border-bottom:1px solid var(--line);flex:0 0 auto}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .logo{width:26px;height:26px;border-radius:8px;flex:0 0 auto;display:grid;place-items:center;
+        background:linear-gradient(135deg,var(--navy),var(--teal));
+        color:#fff;font-size:14px;font-weight:800;line-height:1}
+  .brand b{font-size:16px;white-space:nowrap}
+  .pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .pill{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);
+        color:var(--muted);background:#fbfcfe}
+  .pill.on{color:#0a6f66;background:var(--teal-l);border-color:#bfe6e1}
+  .selwrap{position:relative;display:inline-flex;align-items:center;padding:0 8px}
   .selwrap select{appearance:none;-webkit-appearance:none;-moz-appearance:none;border:0;background:transparent;
-                  font:inherit;font-size:12px;color:inherit;padding:6px 2px 6px 16px;cursor:pointer;max-width:230px}
-  .selwrap .caret{position:absolute;inset-inline-end:8px;font-size:9px;color:var(--muted);pointer-events:none;font-style:normal}
+                  font:inherit;font-size:12px;color:inherit;padding:6px 2px 6px 16px;cursor:pointer;max-width:210px}
+  .selwrap .caret{position:absolute;inset-inline-end:7px;width:0;height:0;border-inline:4px solid transparent;
+                  border-top:5px solid currentColor;opacity:.7;pointer-events:none;font-style:normal;
+                  font-size:0;line-height:0}
   .selwrap:hover{border-color:#bfe6e1;background:var(--teal-l);color:#0a6f66}
-  .ask input.ph{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:15px;
-                color:var(--ink);text-align:right;padding:0}
-  .ask input.ph::placeholder{color:#9aa7b6}
-  .ask button.send{border:0;cursor:pointer;font:inherit}
-  .ask button.send:disabled{opacity:.45;cursor:default}
-  .sug button{font:inherit;font-size:11.5px;color:#43536a;background:#fff;border:1px solid var(--line);
-              border-radius:999px;padding:6px 12px;cursor:pointer}
-  .sug button:hover:not(:disabled){background:var(--teal-l);border-color:#bfe6e1;color:#0a6f66}
-  .sug button:disabled{opacity:.55;cursor:default}
-  .idle-note{display:flex;flex-direction:column;align-items:center;gap:5px;margin-top:28px;text-align:center}
-  .idle-note span{font-size:11.5px;color:var(--muted)}
+  .newchat{font:inherit;font-size:12px;padding:7px 13px;border-radius:999px;cursor:pointer;
+           color:var(--navy);background:#fff;border:1px solid #cfd8e3}
+  .newchat:hover{background:var(--teal-l);border-color:#bfe6e1;color:#0a6f66}
+  .cfg{position:relative}
+  .cfg>summary{list-style:none;width:30px;height:30px;border-radius:999px;border:1px solid var(--line);
+               display:grid;place-items:center;cursor:pointer;color:var(--muted);background:#fbfcfe;
+               font-size:13px}
+  .cfg>summary::-webkit-details-marker{display:none}
+  .cfg>summary:hover,.cfg[open]>summary{background:var(--teal-l);border-color:#bfe6e1;color:#0a6f66}
+  .cfgbox{position:absolute;inset-inline-end:0;top:38px;z-index:30;width:260px;background:#fff;
+          border:1px solid var(--line);border-radius:12px;padding:11px 12px;
+          box-shadow:0 12px 32px rgba(18,38,63,.16);display:flex;flex-direction:column;gap:8px}
+  .cfgbox label{font-size:11.5px;color:var(--navy);font-weight:600}
+  .cfgbox .pill{justify-content:space-between;width:100%}
+  .cfghint{font-size:10.5px;color:var(--muted);line-height:1.75}
+
+  /* ---------------- thread ---------------- */
+  .shell{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center}
+  .threadbar{width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;
+             gap:10px;padding:12px 20px 4px;font-size:11.5px;color:var(--muted)}
+  .threadbar b{color:var(--navy);font-size:12.5px}
+  .threadbar .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .thread{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth}
+  .inner{max-width:900px;margin:0 auto;padding:6px 20px 22px;display:flex;flex-direction:column;gap:14px}
+
+  .row{display:flex;flex-direction:column;width:100%}
+  .row.user{align-items:flex-start}          /* RTL: flex-start is the right edge */
+  .row.agent{align-items:flex-end}           /* RTL: flex-end is the left edge */
+
+  .aline{display:flex;align-items:flex-start;gap:9px;max-width:88%}
+  .av{width:28px;height:28px;border-radius:9px;flex:0 0 auto;display:grid;place-items:center;
+      background:linear-gradient(135deg,var(--navy),var(--teal));color:#fff;font-size:13px;
+      font-weight:800;margin-top:2px;direction:ltr;line-height:1}
+  .bub{max-width:78%;border-radius:14px;font-size:15px;line-height:1.95}
+  .bub.q{background:var(--navy);color:#fff;border-radius:14px 14px 4px 14px;padding:11px 16px;
+         font-size:14.5px;line-height:1.85;word-break:break-word}
+  .bub.a{background:var(--card);border:1px solid var(--line);border-radius:14px 14px 14px 4px;
+         padding:16px 18px;box-shadow:0 6px 22px rgba(18,38,63,.06);max-width:100%;min-width:0}
+  .bub.a.refused{border-color:#f3d6b0}
+  .bub.a.err{border-color:#f3d3cf}
+  .when{font-size:10px;color:#93a1b1;margin-top:5px;padding:0 4px;direction:ltr;unicode-bidi:isolate}
+
+  .ahead{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .ok{font-size:11.5px;font-weight:700;color:#0a6f66;background:var(--teal-l);
+      border:1px solid #bfe6e1;border-radius:999px;padding:4px 10px}
+  .ok.wait{color:#0a6f66}
   .bad{font-size:11.5px;font-weight:700;color:#8a4b12;background:#fdf1e3;border:1px solid #f3d6b0;
        border-radius:999px;padding:4px 10px}
-  .wait{color:#0a6f66;background:var(--teal-l);border-color:#bfe6e1}
-  .sk{height:12px;border-radius:6px;margin:9px 0;background:linear-gradient(90deg,#eef2f7 0%,#f8fafd 40%,#eef2f7 80%);
-      background-size:220% 100%;animation:sk 1.15s linear infinite}
-  @keyframes sk{from{background-position:120% 0}to{background-position:-120% 0}}
-  .sk.w92{width:92%}.sk.w74{width:74%}.sk.w52{width:52%}
+  .baderr{font-size:11.5px;font-weight:700;color:#8a2b22;background:#fdf3f2;border:1px solid #f3d3cf;
+          border-radius:999px;padding:4px 10px}
+  .rounds{font-size:11.5px;color:var(--muted)}
+  .ans{font-size:15px;line-height:2;margin:0 0 12px;word-break:break-word}
+  .cite{display:inline-block;direction:ltr;font-size:11px;font-weight:700;color:var(--navy);background:#eef3f9;
+        border:1px solid #d6e2ef;border-radius:6px;padding:1px 6px;margin:0 3px;vertical-align:middle}
+  .ltr-body{direction:ltr;unicode-bidi:isolate;display:inline-block;text-align:left}
+  .ev{background:#fafbfd;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;
+      font-size:12.5px;color:#3c4a5a;margin-bottom:10px;line-height:1.9}
+  .ev b,.so b{display:block;margin-bottom:5px;color:var(--navy)}
+  .ev .nb{display:inline}
+  .ev .sep{color:#b6c2d1}
+  .so{border-right:3px solid var(--teal);padding:2px 11px 2px 0;font-size:13px;color:#2b3a4a;line-height:1.9}
+  .afoot{display:flex;align-items:center;gap:8px;margin-top:13px;padding-top:11px;
+         border-top:1px solid var(--line);flex-wrap:wrap}
+  .chip{font-size:11.5px;color:#43536a;background:#f3f6fa;border:1px solid var(--line);
+        border-radius:999px;padding:5px 10px}
+  .chip.ltr{direction:ltr}
+
+  /* folds: trace, dashboard screenshot */
+  details.fold{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe}
+  details.fold>summary{display:flex;align-items:center;gap:8px;padding:8px 11px;cursor:pointer;
+                       list-style:none;font-size:11.5px;color:#43536a}
+  details.fold>summary::-webkit-details-marker{display:none}
+  details.fold>summary::after{content:"";margin-inline-start:auto;width:0;height:0;
+    border-inline:4px solid transparent;border-top:5px solid var(--muted);
+    transition:transform .15s}
+  details.fold[open]>summary::after{transform:rotate(180deg)}
+  details.fold>summary .fl{font-weight:600;color:var(--navy);white-space:nowrap}
+  details.fold>summary .fid{direction:ltr;font-size:10.5px;color:var(--muted);
+                            min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  details.fold .thumb{width:46px;height:32px;object-fit:cover;object-position:top right;
+                      border-radius:6px;border:1px solid var(--line);flex:0 0 auto}
+  details.fold .dbody{padding:0 11px 11px}
+  details.fold .dbody img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+  .ph-box{margin:0;padding:18px 12px;text-align:center;border:1px dashed #cfd8e3;border-radius:10px;
+          background:repeating-linear-gradient(45deg,#fbfcfe 0 10px,#f6f9fc 10px 20px);color:var(--muted)}
+  .ph-box b{display:block;font-size:12px;color:var(--navy);margin-bottom:6px}
+  .ph-box div{font-size:11px;margin-bottom:8px}
+  .ph-box code{display:inline-block;direction:ltr;font-size:10.5px;color:#43536a;background:#fff;
+               border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+  .steps{padding:0 11px 10px;direction:ltr;text-align:left;
+         font-size:11px;line-height:1.95;color:#5b6b80;white-space:pre-wrap;word-break:break-word}
+
   .reasons{list-style:none;margin:10px 0 0;padding:0}
   .reasons li{background:#fafbfd;border:1px dashed var(--line);border-radius:10px;padding:8px 11px;margin-bottom:6px}
   .reasons li span{display:block;font-size:12.5px;color:#3c4a5a}
   .reasons li code{display:block;direction:ltr;text-align:left;font-size:10.5px;color:#7b8899;margin-top:3px}
-  .limit{border-right:3px solid #c98a3c;padding:2px 11px 2px 0;font-size:12.5px;color:#2b3a4a;margin-top:10px}
-  .steps{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);direction:ltr;text-align:left;
-         font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:10.5px;line-height:1.95;
-         color:#5b6b80;white-space:pre-wrap;word-break:break-word}
-  .chip.btn{font:inherit;font-size:11.5px;cursor:pointer}
-  .chip.btn:hover{background:var(--teal-l);border-color:#bfe6e1;color:#0a6f66}
-  .pbody img{display:block;width:100%;height:auto}
-  .ph-box{margin:12px;padding:22px 14px;text-align:center;border:1px dashed #cfd8e3;border-radius:12px;
-          background:repeating-linear-gradient(45deg,#fbfcfe 0 10px,#f6f9fc 10px 20px);color:var(--muted)}
-  .ph-box b{display:block;font-size:12.5px;color:var(--navy);margin-bottom:6px}
-  .ph-box div{font-size:11px;margin-bottom:8px}
-  .ph-box code{display:inline-block;direction:ltr;font-size:10.5px;color:#43536a;background:#fff;
-               border:1px solid var(--line);border-radius:6px;padding:3px 7px}
-  .plist{padding:5px 0}
-  .pitem{display:flex;align-items:baseline;gap:8px;padding:7px 15px;border-bottom:1px solid #f1f4f8}
+  .limit{border-right:3px solid #c98a3c;padding:2px 11px 2px 0;font-size:12.5px;color:#2b3a4a;margin-top:10px;line-height:1.9}
+  .plist{padding:4px 0}
+  .pitem{display:flex;align-items:baseline;gap:8px;padding:6px 11px;border-bottom:1px solid #f1f4f8}
   .pitem:last-child{border-bottom:0}
   .pitem b{font-size:11.5px;color:var(--navy);direction:ltr}
   .pitem span{font-size:11px;color:var(--muted);direction:ltr}
-  .errbox{direction:ltr;text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:11px;
+  .errbox{direction:ltr;text-align:left;font-size:11.5px;
           color:#7a2b22;background:#fdf3f2;border:1px solid #f3d3cf;border-radius:10px;padding:9px 11px;
           margin-bottom:10px;word-break:break-word}
-  @media (max-width:900px){
-    .wrap{grid-template-columns:1fr}
-    .top{flex-wrap:wrap;gap:8px}
-    body.state-idle .page{padding-top:40px}
+  .chip.btn{font:inherit;font-size:11.5px;cursor:pointer}
+  .chip.btn:hover{background:var(--teal-l);border-color:#bfe6e1;color:#0a6f66}
+  .sk{height:12px;border-radius:6px;margin:9px 0;background:linear-gradient(90deg,#eef2f7 0%,#f8fafd 40%,#eef2f7 80%);
+      background-size:220% 100%;animation:sk 1.15s linear infinite}
+  @keyframes sk{from{background-position:120% 0}to{background-position:-120% 0}}
+  .sk.w92{width:92%}.sk.w74{width:74%}.sk.w52{width:52%}
+
+  /* ---------------- empty state ---------------- */
+  .inner.center{justify-content:center;min-height:100%}
+  .empty{max-width:620px;margin:0 auto;text-align:center;padding:0 6px}
+  .empty .ico{width:52px;height:52px;border-radius:16px;margin:0 auto 14px;display:grid;place-items:center;
+              background:linear-gradient(135deg,var(--navy),var(--teal));color:#fff;
+              font-size:24px;font-weight:800;line-height:1}
+  .empty h2{font-size:17px;color:var(--navy);margin:0 0 8px}
+  .empty p{font-size:13px;color:var(--muted);line-height:1.95;margin:0 0 6px}
+  .sug{display:flex;gap:8px;justify-content:center;margin:18px 0 0;flex-wrap:wrap}
+  .sug button{font:inherit;font-size:11.5px;color:#43536a;background:#fff;border:1px solid var(--line);
+              border-radius:999px;padding:7px 13px;cursor:pointer;max-width:100%}
+  .sug button:hover:not(:disabled){background:var(--teal-l);border-color:#bfe6e1;color:#0a6f66}
+  .sug button:disabled{opacity:.55;cursor:default}
+
+  /* ---------------- composer ---------------- */
+  .composer{flex:0 0 auto;width:100%;background:var(--bg);padding:6px 20px 16px}
+  .cwrap{max-width:900px;margin:0 auto;display:flex;align-items:flex-end;gap:10px;background:var(--card);
+         border:1px solid var(--line);border-radius:16px;padding:10px 12px;
+         box-shadow:0 8px 26px rgba(18,38,63,.09)}
+  .cwrap:focus-within{border-color:#bfe6e1;box-shadow:0 8px 26px rgba(15,155,142,.14)}
+  .cwrap textarea{flex:1;min-width:0;border:0;outline:0;background:transparent;resize:none;
+                  font:inherit;font-size:15px;line-height:1.7;color:var(--ink);text-align:right;
+                  padding:4px 2px;max-height:120px}
+  .cwrap textarea::placeholder{color:#9aa7b6}
+  .send{width:40px;height:40px;flex:0 0 auto;border:0;border-radius:12px;background:var(--navy);color:#fff;
+        display:grid;place-items:center;font-size:17px;cursor:pointer}
+  .send:hover:not(:disabled){background:#1b3a5f}
+  .send:disabled{opacity:.45;cursor:default}
+  .cfoot{max-width:900px;margin:8px auto 0;font-size:10.5px;color:var(--muted);text-align:center;line-height:1.8}
+
+  @media (max-width:760px){
+    .aline{max-width:94%;gap:7px}
+    .av{width:24px;height:24px;border-radius:8px;font-size:9px}
+    .top{padding:9px 12px;flex-wrap:wrap;gap:7px}
+    .pills{gap:6px;flex:1 1 auto;justify-content:flex-end}
+    .pill{font-size:11px;padding:5px 10px}
+    .pill.on,#pillCards{display:none}
+    .brand b{font-size:15px}
+    .newchat{font-size:11.5px;padding:6px 11px}
+    .threadbar{padding:10px 14px 2px;flex-wrap:wrap}
+    .inner{padding:4px 12px 18px}
+    .bub{max-width:90%;font-size:14.5px}
+    .ev .nb{display:block;margin:1px 0}
+    .ev .sep{display:none}
+    .bub.a{max-width:94%;padding:14px 14px}
+    .composer{padding:6px 12px 12px}
+    .empty{margin-top:14px}
   }
-</style></head><body class="state-idle">
+</style></head><body>
 
 <div class="top">
-  <div class="brand"><div class="logo"></div><b>Insight RAG</b>
-    <span class="pill selwrap" style="margin-inline-start:8px">
+  <div class="brand"><div class="logo">T</div><b>Tally</b>
+    <span class="pill selwrap" style="margin-inline-start:6px">
       <select id="project" aria-label="المشروع"></select><i class="caret">▾</i>
     </span>
   </div>
   <div class="pills">
-    <span class="pill on">نمط: feedback loop</span>
-    <span class="pill">3 agents</span>
-    <span class="pill" id="pillCards">—</span>
-    <span class="pill selwrap" title="الموديل">
-      <select id="provider" aria-label="الموديل"></select><i class="caret">▾</i>
-    </span>
+    <details class="cfg" id="cfg">
+      <summary title="إعدادات" aria-label="إعدادات">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2"></circle>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path>
+        </svg>
+      </summary>
+      <div class="cfgbox">
+        <label for="provider">الموديل</label>
+        <span class="pill selwrap">
+          <select id="provider" aria-label="الموديل"></select><i class="caret">▾</i>
+        </span>
+        <div class="cfghint">mock بيشتغل أوفلاين من غير مفتاح. openai و gemini محتاجين مفتاح في البيئة.</div>
+      </div>
+    </details>
+    <button class="newchat" id="newChat" type="button">محادثة جديدة</button>
   </div>
 </div>
 
-<div class="page">
-  <div class="hero">
-    <div class="eyebrow" id="eyebrow">&nbsp;</div>
-    <h1>اسأل أي حاجة عن إنسايتس المشروع</h1>
-    <form class="ask" id="askform" autocomplete="off">
-      <input class="ph" id="q" type="text" placeholder="اكتب سؤالك…" aria-label="سؤالك">
+<div class="shell">
+  <div class="threadbar">
+    <div class="meta">
+      <b id="chatTitle">المحادثة</b>
+      <span id="chatMeta"></span>
+    </div>
+    <span id="chatCount"></span>
+  </div>
+
+  <div class="thread" id="thread">
+    <div class="inner" id="inner"></div>
+  </div>
+
+  <div class="composer">
+    <form class="cwrap" id="askform" autocomplete="off">
+      <textarea id="q" rows="1" placeholder="اكتب سؤالك…" aria-label="سؤالك"></textarea>
       <button class="send" id="send" type="submit" aria-label="اسأل">↑</button>
     </form>
-    <div class="sug" id="sug"></div>
-  </div>
-
-  <div class="idle-note" id="idleNote">
-    <span>اسأل عربي عادي: النظام بيحوّل السؤال لإنجليزي جوّه، يدوّر في الكروت، ويرد عليك عربي.</span>
-    <span class="note">ولو السؤال جوابه مش في الكروت، النظام بيقول «مش لاقي» بدل ما يخترع رقم.</span>
-  </div>
-
-  <div class="wrap" id="wrap" hidden>
-    <div id="main"></div>
-    <div class="side" id="side"></div>
+    <div class="cfoot">Enter يبعت · Shift+Enter سطر جديد · لو السؤال جوابه مش في الكروت، النظام بيقول «مش لاقي» بدل ما يخترع رقم.</div>
   </div>
 </div>
 
@@ -160,7 +260,7 @@
 
   var boot = null;
   var busy = false;
-  var lastQuestion = "";
+  var thread = [];          // the messages on screen, oldest first
 
   function $(id) { return document.getElementById(id); }
 
@@ -170,15 +270,33 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  function cites(html) {
+  function cites(html, rtl) {
     return html
       .replace(/\s+\[([A-Za-z][A-Za-z0-9_\-]*)\]/g, "[$1]")
-      // The right-to-left mark keeps a sentence-final full stop on the Arabic
-      // side of the citation chip instead of mirroring it in front of the chip.
-      .replace(/\[([A-Za-z][A-Za-z0-9_\-]*)\]/g, '<span class="cite">$1</span>&#x200F;');
+      // In Arabic text the right-to-left mark keeps a sentence-final full stop
+      // on the Arabic side of the chip instead of mirroring it in front of it.
+      // An English answer needs no mark, and with one the stop drifts away.
+      .replace(/\[([A-Za-z][A-Za-z0-9_\-]*)\]/g, function (all, id) {
+        return '<span class="cite">' + id + "</span>" + (rtl ? "&#x200F;" : "");
+      });
   }
 
   function citeChip(id) { return '<span class="cite">' + esc(id) + "</span>"; }
+
+  function noBreak(html) {
+    // Keep a number and its unit on one line: "18,684" at the end of a line and
+    // "EGP" alone on the next one reads as a typo, and Cairo's widths make that
+    // break happen more often than the old font did.
+    return html
+      .replace(/(\d)\s+(EGP|USD|EUR|SAR|AED|GBP|K)(?![A-Za-z])/g, "$1&#160;$2")
+      .replace(/(\d)\s+(متر|جنيه)(?=\s|$|،|\))/g, "$1&#160;$2");
+  }
+
+  function clock(ts) {
+    // 24-hour, plain digits, isolated LTR: no AM/PM bidi surprises inside RTL text.
+    var d = ts ? new Date(ts) : new Date();
+    return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
 
   function arCount(n, one, two, many) {
     if (n === 1) return one;
@@ -186,35 +304,19 @@
     return many.replace("{n}", String(n));
   }
 
-  function showWrap(on) {
-    $("wrap").hidden = !on;
-    $("idleNote").hidden = on;
-    document.body.className = on ? "state-answered" : "state-idle";
-  }
-
   function setBusy(value) {
     busy = value;
     $("send").disabled = value;
-    var chips = document.querySelectorAll("#sug button");
+    var chips = document.querySelectorAll("#inner .sug button");
     for (var i = 0; i < chips.length; i++) chips[i].disabled = value;
   }
 
   function flowHtml(flow) {
     if (!flow || !flow.length) return "";
+    // "‹" and not "←": the arrow is outside Cairo's latin range and would come
+    // from a system font in the middle of the line.
     return flow.map(function (step) { return esc(step); })
-               .join(' <span class="arw">←</span> ');
-  }
-
-  function traceStrip(data) {
-    var flow = flowHtml(data.flow);
-    var internal = data.internal_query
-      ? ' <span class="arw">|</span> <b>السؤال جوّه النظام:</b> ' +
-        '<span class="ltr-body" dir="ltr">' + esc(data.internal_query) + "</span>"
-      : "";
-    if (!flow && !internal) return "";
-    return '<div class="trace"><b>اللفة:</b> ' + flow +
-      ' <span class="arw">|</span> tokens ≈ ' + esc(data.tokens) +
-      ' <span class="arw">|</span> الحد ' + esc(data.max_rounds) + " لفات" + internal + "</div>";
+               .join(' <span class="arw">‹</span> ');
   }
 
   function internalLines(data) {
@@ -226,59 +328,88 @@
 
   function stepsHtml(data) {
     if (!data.trace || !data.trace.length) return "";
-    var lines = internalLines(data) + data.trace.map(function (s) {
+    return internalLines(data) + data.trace.map(function (s) {
       var line = esc(s.step) + ". [" + esc(s.agent) + "] " + esc(s.action) + ": " + esc(s.detail);
       if (s.answer) line += "\n     answer: " + esc(s.answer);
       return line;
     }).join("\n");
-    return '<div class="steps" id="steps" hidden>' + lines + "</div>";
   }
 
-  function noteLine() {
-    return '<div class="note">لو السؤال جوابه مش في الكروت، النظام بيقول «مش لاقي» بدل ما يخترع رقم.</div>';
+  // ------------------------------------------------------------- bubbles
+  function when(ts) {
+    return '<div class="when">' + esc(clock(ts)) + "</div>";
   }
 
-  // ---------------------------------------------------------------- render
-  function renderIdle() {
-    showWrap(false);
-    $("main").innerHTML = "";
-    $("side").innerHTML = "";
+  function agentRow(bubbleHtml, ts) {
+    // agent side: the little system mark on the outer (left) edge, the bubble next
+    // to it, and the time under the pair.
+    return '<div class="row agent"><div class="aline">' + bubbleHtml +
+           '<div class="av">T</div></div>' + (ts ? when(ts) : "") + "</div>";
   }
 
-  function renderLoading(question) {
-    showWrap(true);
-    $("main").innerHTML =
-      '<div class="qrow"><div class="q">' + esc(question) + "</div></div>" +
-      '<div class="answer">' +
-        '<div class="ahead"><span class="ok wait">بيدوّر في الكروت…</span>' +
-        '<span class="rounds">Retriever ← Analyst ← Critic</span></div>' +
-        '<div class="sk w92"></div><div class="sk w74"></div><div class="sk w52"></div>' +
+  function userBubble(m) {
+    return '<div class="row user"><div class="bub q" dir="auto">' + esc(m.text) + "</div>" +
+           when(m.ts) + "</div>";
+  }
+
+  function loadingBubble() {
+    return '<div class="bub a">' +
+      '<div class="ahead"><span class="ok wait">بيدوّر في الكروت…</span>' +
+      '<span class="rounds">Retriever ← Analyst ← Critic</span></div>' +
+      '<div class="sk w92"></div><div class="sk w74"></div><div class="sk w52"></div>' +
       "</div>";
-    $("side").innerHTML =
-      '<div class="panel"><div class="phead"><b>صفحة الداشبورد اللي الإجابة جاية منها</b><span>…</span></div>' +
-      '<div class="pbody" style="padding:14px"><div class="sk w92"></div><div class="sk w74"></div>' +
-      '<div class="sk w52"></div></div></div>';
   }
 
-  function renderAnswered(data) {
-    showWrap(true);
+  function dashboardFold(data) {
+    var dash = data.dashboard || {};
+    var label = "صفحة الداشبورد: " + esc(dash.page || "—");
+    if (!dash.image) {
+      return '<details class="fold"><summary><span class="fl">' + label + "</span></summary>" +
+        '<div class="dbody"><div class="ph-box">' +
+          "<b>مفيش صورة لصفحة " + esc(dash.page) + " لسه</b>" +
+          "<div>حطّ سكرين شوت الصفحة هنا وهتظهر مكانها:</div>" +
+          "<code>" + esc(dash.expected_path) + "</code>" +
+        "</div></div></details>";
+    }
+    return '<details class="fold"><summary>' +
+        '<img class="thumb" src="' + esc(dash.image) + '" alt="">' +
+        '<span class="fl">' + label + "</span>" +
+        (dash.card_id ? '<span class="fid">' + esc(dash.card_id) + "</span>" : "") +
+      "</summary>" +
+      '<div class="dbody"><img src="' + esc(dash.image) + '" alt="' + esc(dash.page) + '"></div>' +
+      "</details>";
+  }
 
+  function traceFold(data) {
+    if (!data.trace || !data.trace.length) return "";
+    return '<details class="fold"><summary>' +
+        '<span class="fl">trace</span>' +
+        '<span class="fid">' + flowHtml(data.flow) + " · tokens " + esc(data.tokens) + "</span>" +
+      "</summary>" +
+      '<div class="steps">' + stepsHtml(data) + "</div></details>";
+  }
+
+  function answeredBubble(data) {
     // Arabic card text keeps its own direction; only English content is isolated.
-    var bodyDir = data.answer_lang === "ar" ? "" : ' class="ltr-body" dir="ltr"';
+    var arabic = data.answer_lang === "ar";
+    var bodyDir = arabic ? "" : ' class="ltr-body" dir="ltr"';
+
     var numbersHtml = "";
     if (data.numbers && data.numbers.length) {
       var cards = {};
       data.numbers.forEach(function (n) { cards[n.card] = true; });
       var multi = Object.keys(cards).length > 1;
+      // one span per number: on a phone they stack, on a desktop they run inline
       var body = data.numbers.map(function (n) {
-        return esc(n.text) + (multi ? " " + citeChip(n.card) : "");
-      }).join(" · ");
+        return '<span class="nb">' + noBreak(esc(n.text)) + (multi ? " " + citeChip(n.card) : "") + "</span>";
+      }).join('<span class="sep"> · </span>');
       var tail = multi ? "" : " " + citeChip(data.numbers[0].card);
       numbersHtml = '<div class="ev"><b>الأرقام:</b> <span' + bodyDir + ">" + body + tail + "</span></div>";
     }
 
     var soWhat = data.so_what
-      ? '<div class="so"><b>يعني إيه:</b> <span' + bodyDir + ">" + cites(esc(data.so_what)) + "</span></div>"
+      ? '<div class="so"><b>يعني إيه:</b> <span' + bodyDir + ">" +
+        cites(noBreak(esc(data.so_what)), arabic) + "</span></div>"
       : "";
 
     var footer = data.footer || {};
@@ -286,129 +417,145 @@
       '<div class="afoot">' +
         (footer.card ? '<span class="chip ltr">' + esc(footer.card) + "</span>" : "") +
         (footer.page ? '<span class="chip">المصدر: صفحة ' + esc(footer.page) + "</span>" : "") +
-        (data.trace && data.trace.length ? '<button class="chip btn" id="traceBtn" type="button">trace</button>' : "") +
-      "</div>" + stepsHtml(data);
+        (data.citations && data.citations.length > 1
+          ? '<span class="chip ltr">' + esc(data.citations.join(" · ")) + "</span>" : "") +
+      "</div>";
 
-    $("main").innerHTML =
-      '<div class="qrow"><div class="q">' + esc(data.question) + "</div></div>" +
-      '<div class="answer">' +
+    return '<div class="bub a">' +
         '<div class="ahead"><span class="ok">Critic: PASS</span>' +
         '<span class="rounds">' + esc(data.meta_ar) + "</span></div>" +
-        '<p class="ans" dir="auto">' + cites(esc(data.answer_display || data.answer)) + "</p>" +
-        numbersHtml + soWhat + footerHtml +
-      "</div>" + traceStrip(data);
-
-    var dash = data.dashboard || {};
-    var body2;
-    if (dash.image) {
-      body2 = '<div class="pbody"><img src="' + esc(dash.image) + '" alt="' + esc(dash.page) + '"></div>';
-    } else {
-      body2 =
-        '<div class="pbody"><div class="ph-box">' +
-          "<b>مفيش صورة لصفحة " + esc(dash.page) + " لسه</b>" +
-          "<div>حطّ سكرين شوت الصفحة هنا وهتظهر مكانها:</div>" +
-          "<code>" + esc(dash.expected_path) + "</code>" +
-        "</div></div>";
-    }
-    $("side").innerHTML =
-      '<div class="panel">' +
-        '<div class="phead"><b>صفحة الداشبورد اللي الإجابة جاية منها</b>' +
-        "<span>" + esc(dash.page) + (dash.card_id ? " · " + esc(dash.card_id) : "") + "</span></div>" +
-        body2 +
-        '<div class="pfoot">بيتغيّر أوتوماتيك على حسب الكارت اللي الإجابة استشهدت بيه</div>' +
-      "</div>" + noteLine();
-
-    var btn = $("traceBtn");
-    if (btn) {
-      btn.addEventListener("click", function () {
-        var steps = $("steps");
-        if (steps) steps.hidden = !steps.hidden;
-      });
-    }
-    // ?trace=1 opens the panel, which is how the internal English step is shown
-    // in a screenshot or a demo without a click.
-    if ($("steps") && new URLSearchParams(window.location.search).get("trace") === "1") {
-      $("steps").hidden = false;
-    }
+        '<p class="ans" dir="auto">' +
+          cites(noBreak(esc(data.answer_display || data.answer)), arabic) + "</p>" +
+        numbersHtml + soWhat + footerHtml + dashboardFold(data) + traceFold(data) +
+      "</div>";
   }
 
-  function renderRefused(data) {
-    showWrap(true);
-
+  function refusedBubble(data) {
     var reasonsHtml = "";
     if (data.reasons && data.reasons.length) {
       reasonsHtml = '<ul class="reasons">' + data.reasons.map(function (r) {
         return "<li><span>" + esc(r.ar) + "</span><code>" + esc(r.en) + "</code></li>";
       }).join("") + "</ul>";
     }
-
-    var limitHtml = data.limitation_ar
-      ? '<div class="limit">' + esc(data.limitation_ar) + "</div>"
-      : "";
-
-    var suggestHtml = data.suggested_question
-      ? '<div class="afoot"><button class="chip btn" id="suggestBtn" type="button">' +
-        "اسأل: " + esc(data.suggested_question) + "</button></div>"
-      : "";
-
-    $("main").innerHTML =
-      '<div class="qrow"><div class="q">' + esc(data.question) + "</div></div>" +
-      '<div class="answer">' +
-        '<div class="ahead"><span class="bad">' + esc(data.title_ar) + "</span>" +
-        '<span class="rounds">' + esc(data.meta_ar) + "</span></div>" +
-        '<p class="ans" dir="auto">' + esc(data.explanation_ar) + "</p>" +
-        reasonsHtml + limitHtml + suggestHtml +
-      "</div>" + traceStrip(data);
+    var limitHtml = data.limitation_ar ? '<div class="limit">' + esc(data.limitation_ar) + "</div>" : "";
 
     var items = (data.available || []).map(function (row) {
       return '<div class="pitem"><b>' + esc(row.id) + "</b><span>" + esc(row.page) +
              " · " + esc(row.metric) + "</span></div>";
     }).join("");
-    $("side").innerHTML =
-      '<div class="panel">' +
-        '<div class="phead"><b>الكروت المتاحة في المشروع</b><span>' +
-        (data.available ? data.available.length : 0) + " كارت</span></div>" +
-        '<div class="plist">' + items + "</div>" +
-        '<div class="pfoot">دي اللي النظام يعرف يجاوب منها. أي حاجة برّاها = «مش لاقي».</div>' +
-      "</div>";
+    var availHtml = items
+      ? '<details class="fold"><summary><span class="fl">الكروت المتاحة في المشروع</span>' +
+        '<span class="fid">' + (data.available ? data.available.length : 0) + " كارت</span></summary>" +
+        '<div class="plist">' + items + "</div></details>"
+      : "";
 
-    var suggest = $("suggestBtn");
-    if (suggest) {
-      suggest.addEventListener("click", function () {
-        $("q").value = data.suggested_question;
-        ask(data.suggested_question);
-      });
-    }
+    var suggestHtml = data.suggested_question
+      ? '<div class="afoot"><button class="chip btn" data-suggest="' + esc(data.suggested_question) +
+        '" type="button">اسأل: ' + esc(data.suggested_question) + "</button></div>"
+      : "";
+
+    return '<div class="bub a refused">' +
+        '<div class="ahead"><span class="bad">' + esc(data.title_ar) + "</span>" +
+        '<span class="rounds">' + esc(data.meta_ar) + "</span></div>" +
+        '<p class="ans" dir="auto">' + esc(data.explanation_ar) + "</p>" +
+        reasonsHtml + limitHtml + suggestHtml + availHtml + traceFold(data) +
+      "</div>";
   }
 
-  function renderError(data) {
-    showWrap(true);
+  function errorBubble(data) {
     data = data || {};
-    $("main").innerHTML =
-      '<div class="qrow"><div class="q">' + esc(lastQuestion) + "</div></div>" +
-      '<div class="answer">' +
-        '<div class="ahead"><span class="bad">' + esc(data.title_ar || "حصل خطأ") + "</span></div>" +
+    return '<div class="bub a err">' +
+        '<div class="ahead"><span class="baderr">' + esc(data.title_ar || "حصل خطأ") + "</span></div>" +
         '<p class="ans" dir="auto">السيرفر مقدرش يجاوب على السؤال ده.</p>' +
         '<div class="errbox">' + esc(data.message || "unknown error") + "</div>" +
         '<div class="so"><b>اعمل إيه:</b> ' + esc(data.hint_ar || "جرّب تاني.") + "</div>" +
       "</div>";
-    $("side").innerHTML =
-      '<div class="panel"><div class="phead"><b>الموديل</b><span>' +
-      esc($("provider").value) + "</span></div>" +
-      '<div class="plist"><div class="pitem"><span>لو الموديل محتاج مفتاح، اختار mock من فوق — بيشتغل أوفلاين.</span></div></div>' +
-      "</div>" + noteLine();
   }
 
-  // ------------------------------------------------------------------ data
+  function emptyState() {
+    var data = boot || {};
+    var chips = (data.suggestions || []).map(function (text) {
+      return '<button type="button" data-ask="' + esc(text) + '">' + esc(text) + "</button>";
+    }).join("");
+    return '<div class="empty">' +
+      '<div class="ico">T</div>' +
+      "<h2>ابدأ المحادثة</h2>" +
+      "<p>اسأل عربي عادي. النظام بيحوّل السؤال لإنجليزي جوّه، يدوّر في كروت المشروع، " +
+      "ويرد عليك عربي بنفس أرقام الكروت.</p>" +
+      "<p>كل إجابة معاها شيب الكارت اللي اتبنت منه، فتقدر تشوف مين اللي رد.</p>" +
+      (chips ? '<div class="sug">' + chips + "</div>" : "") +
+    "</div>";
+  }
+
+  // ------------------------------------------------------------- render
+  function render() {
+    var html = "";
+    if (!thread.length) {
+      html = emptyState();
+    } else {
+      thread.forEach(function (m) {
+        if (m.role === "user") html += userBubble(m);
+        else if (m.role === "loading") html += agentRow(loadingBubble(), null);
+        else if (m.role === "answer") html += agentRow(answeredBubble(m.data), m.ts);
+        else if (m.role === "refused") html += agentRow(refusedBubble(m.data), m.ts);
+        else if (m.role === "error") html += agentRow(errorBubble(m.data), m.ts);
+      });
+    }
+    $("inner").className = "inner" + (thread.length ? "" : " center");
+    $("inner").innerHTML = html;
+    $("chatCount").textContent = thread.filter(function (m) { return m.role === "user"; }).length
+      ? countAsked() : "";
+    wire();
+    scrollBottom();
+  }
+
+  function countAsked() {
+    var n = thread.filter(function (m) { return m.role === "user"; }).length;
+    return arCount(n, "سؤال واحد", "سؤالين", "{n} أسئلة");
+  }
+
+  function scrollBottom() {
+    var t = $("thread");
+    t.scrollTop = t.scrollHeight;
+  }
+
+  function wire() {
+    var asks = document.querySelectorAll("#inner [data-ask]");
+    for (var i = 0; i < asks.length; i++) {
+      (function (btn) {
+        btn.addEventListener("click", function () { ask(btn.getAttribute("data-ask")); });
+      })(asks[i]);
+    }
+    var suggests = document.querySelectorAll("#inner [data-suggest]");
+    for (var j = 0; j < suggests.length; j++) {
+      (function (btn) {
+        btn.addEventListener("click", function () { ask(btn.getAttribute("data-suggest")); });
+      })(suggests[j]);
+    }
+    // ?trace=1 opens every trace fold, which is how the internal English step is
+    // shown in a screenshot or a demo without a click.
+    if (new URLSearchParams(window.location.search).get("trace") === "1") {
+      var folds = document.querySelectorAll("details.fold");
+      for (var k = 0; k < folds.length; k++) {
+        if (!folds[k].querySelector(".thumb")) folds[k].open = true;
+      }
+    }
+    setBusy(busy);
+  }
+
+  // ------------------------------------------------------------- asking
   function ask(question) {
     question = (question || "").trim();
     if (!question || busy) return;
-    lastQuestion = question;
-    $("q").value = question;
-    setBusy(true);
-    renderLoading(question);
 
-    fetch("/ask", {
+    $("q").value = "";
+    autoGrow();
+    thread.push({ role: "user", text: question, ts: Date.now() });
+    var userIdx = thread.length - 1;
+    thread.push({ role: "loading" });
+    render();
+
+    return fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -419,21 +566,90 @@
     }).then(function (res) {
       return res.json().catch(function () { return null; }).then(function (data) {
         if (!data) throw new Error("HTTP " + res.status + " — الرد مش JSON");
-        if (data.status === "answered") renderAnswered(data);
-        else if (data.status === "refused" || data.status === "rejected" ||
-                 data.status === "insufficient_evidence") renderRefused(data);
-        else renderError(data);
+        return data;
       });
+    }).then(function (data) {
+      thread.pop();
+      // the server stamps and stores the exchange; both bubbles use its time
+      var ts = (data.exchange && data.exchange.ts) || Date.now();
+      thread[userIdx].ts = ts;
+      if (data.status === "answered") thread.push({ role: "answer", data: data, ts: ts });
+      else if (data.status === "refused" || data.status === "rejected" ||
+               data.status === "insufficient_evidence") thread.push({ role: "refused", data: data, ts: ts });
+      else thread.push({ role: "error", data: data, ts: ts });
+      render();
     }).catch(function (err) {
-      renderError({
+      thread.pop();
+      thread.push({ role: "error", ts: Date.now(), data: {
         message: String((err && err.message) || err),
         hint_ar: "اتأكد إن السيرفر شغال (python3 serve.py) وإنك فاتح نفس اللينك."
-      });
+      }});
+      render();
     }).then(function () {
       setBusy(false);
     });
   }
 
+  function autoGrow() {
+    var q = $("q");
+    q.style.height = "auto";
+    q.style.height = Math.min(q.scrollHeight, 120) + "px";
+  }
+
+  // ------------------------------------------------------------- history
+  function roleOf(payload) {
+    var status = (payload || {}).status;
+    if (status === "answered") return "answer";
+    if (status === "refused" || status === "rejected" || status === "insufficient_evidence") return "refused";
+    return "error";
+  }
+
+  function setProvider(name) {
+    var options = $("provider").options;
+    for (var i = 0; i < options.length; i++) {
+      if (options[i].value === name) { $("provider").value = name; return true; }
+    }
+    return false;
+  }
+
+  function openProject(project) {
+    if (!project || project === $("project").value) return loadChat($("project").value);
+    return load(project).then(function () {
+      $("project").value = project;
+      $("chatTitle").textContent = "محادثة " + project;
+      return loadChat(project);
+    });
+  }
+
+  function loadChat(project) {
+    return fetch("/api/chat?project=" + encodeURIComponent(project))
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        thread = [];
+        (data.exchanges || []).forEach(function (ex) {
+          var payload = ex.payload || {};
+          thread.push({ role: "user", text: ex.question || payload.question || "", ts: ex.ts });
+          thread.push({ role: roleOf(payload), data: payload, ts: ex.ts });
+        });
+        render();
+      });
+  }
+
+  function clearChat() {
+    var project = $("project").value;
+    return fetch("/api/chat/clear", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project: project })
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      if (!data || data.status !== "ok") throw new Error((data && data.message) || "clear failed");
+      thread = [];
+      render();
+      $("q").focus();
+    });
+  }
+
+  // ------------------------------------------------------------- bootstrap
   function fillSelect(select, options, selected) {
     select.innerHTML = options.map(function (opt) {
       var value = opt.value !== undefined ? opt.value : opt;
@@ -459,18 +675,9 @@
     }
     fillSelect($("provider"), providers, wanted);
 
-    $("eyebrow").textContent = data.cards + " كارت في المشروع · " + data.page_count + " صفحة داشبورد";
-    $("pillCards").textContent = data.cards + " كارت";
-
-    var sug = $("sug");
-    sug.innerHTML = "";
-    (data.suggestions || []).forEach(function (text) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.textContent = text;
-      btn.addEventListener("click", function () { ask(text); });
-      sug.appendChild(btn);
-    });
+    if ($("pillCards")) $("pillCards").textContent = data.cards + " كارت";
+    $("chatTitle").textContent = "محادثة " + data.project;
+    $("chatMeta").textContent = data.cards + " كارت · " + data.page_count + " صفحة داشبورد";
   }
 
   function load(project) {
@@ -487,35 +694,58 @@
     ask($("q").value);
   });
 
+  $("q").addEventListener("input", autoGrow);
+  $("q").addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      ask($("q").value);
+    }
+  });
+
+  $("newChat").addEventListener("click", function () {
+    if (busy) return;
+    clearChat().catch(function (err) {
+      thread.push({ role: "error", ts: Date.now(), data: {
+        message: String((err && err.message) || err),
+        hint_ar: "المحادثة مااتمسحتش من السيرفر. جرّب تاني."
+      }});
+      render();
+    });
+  });
+
   $("project").addEventListener("change", function () {
-    renderIdle();
-    load($("project").value).catch(function (err) { renderError({ message: String(err) }); });
+    if (busy) return;
+    thread = [];
+    render();
+    var project = $("project").value;
+    load(project).then(function () {
+      return loadChat(project);
+    }).catch(function (err) {
+      thread = [{ role: "error", ts: Date.now(), data: { message: String((err && err.message) || err) } }];
+      render();
+    });
   });
 
   load().then(function () {
-    // Deep link: /?q=your+question&project=demo_houses asks on load.
+    render();
+    // Deep link: /?q=one&q=two asks each question in turn on load, and the
+    // project's saved thread comes first. The model is set after the project
+    // loads, because loading a project refills the picker.
     var params = new URLSearchParams(window.location.search);
-    var wanted = params.get("q");
-    var wantedProject = params.get("project");
-    var wantedProvider = params.get("provider");
-    if (wantedProvider) {
-      var options = $("provider").options;
-      for (var i = 0; i < options.length; i++) {
-        if (options[i].value === wantedProvider) { $("provider").value = wantedProvider; break; }
-      }
-    }
-    if (wantedProject && $("project").value !== wantedProject) {
-      $("project").value = wantedProject;
-      return load(wantedProject).then(function () {
-        if (wanted) ask(wanted);
-      });
-    }
-    if (wanted) ask(wanted);
+    var questions = params.getAll("q").filter(function (q) { return q && q.trim(); });
+    return openProject(params.get("project")).then(function () {
+      var wantedProvider = params.get("provider");
+      if (wantedProvider) setProvider(wantedProvider);
+      return questions.reduce(function (chain, q) {
+        return chain.then(function () { return ask(q); });
+      }, Promise.resolve());
+    });
   }).catch(function (err) {
-    renderError({
+    thread = [{ role: "error", data: {
       message: String((err && err.message) || err),
       hint_ar: "الصفحة محتاجة السيرفر: python3 serve.py ثم افتح http://localhost:8000"
-    });
+    }}];
+    render();
   });
 })();
 </script>
