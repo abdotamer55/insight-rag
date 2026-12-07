@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The web page for Insight RAG, served by the standard library.
+"""The Tally page, served by the standard library.
 
     python3 serve.py                       # http://127.0.0.1:8000
     python3 serve.py --port 9000           # a different port
@@ -15,8 +15,15 @@ which dashboard page the answer came from.
 Endpoints
     GET  /                 the page
     GET  /api/bootstrap    projects, card counts, suggestion chips, dashboard images
+    GET  /api/chat         ?project=<id>  the saved thread for that project
     POST /ask              {"question": ..., "project": ..., "provider": ...}
+    POST /api/chat/clear   {"project": ...}  start a clean thread
     GET  /pages/...        dashboard screenshots: web/pages/<project>/<page-slug>.png
+    GET  /static/...       bundled assets: the Cairo font in web/static/fonts/
+
+Every answer is written to ``data/chat_history.json`` (one thread per project)
+before it is returned, so the thread survives a reload, a new browser and a
+restart of this server.
 
 The model never sees anything the pipeline would not give it: this server only
 formats the pipeline's own output for the page.
@@ -31,6 +38,8 @@ import re
 import sys
 import threading
 import traceback
+import uuid
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -44,6 +53,9 @@ from insight_rag.llm import get_llm  # noqa: E402
 from insight_rag.pipeline import InsightRAG  # noqa: E402
 
 CARDS_DIR = os.path.join(ROOT, "data", "cards")
+DATA_DIR = os.path.join(ROOT, "data")
+CHAT_FILE = os.path.join(DATA_DIR, "chat_history.json")
+CHAT_LIMIT = 200  # exchanges kept per project
 WEB_DIR = os.path.join(ROOT, "web")
 PAGES_DIR = os.path.join(WEB_DIR, "pages")
 INDEX_FILE = os.path.join(WEB_DIR, "index.html")
@@ -155,6 +167,89 @@ class RagCache:
 
 
 RAG = RagCache()
+
+
+# --------------------------------------------------------------------------
+# chat history: one JSON file, one thread per project
+# --------------------------------------------------------------------------
+
+class ChatStore:
+    """Per-project chat history in a plain JSON file.
+
+    The file is the only copy, so it is written the careful way: a full dump to
+    ``chat_history.json.tmp``, fsync, then ``os.replace`` over the real file.
+    A crash between those steps leaves the previous file intact, never a half
+    written one. A file that cannot be parsed at all is moved aside to
+    ``chat_history.json.broken`` so the page still opens, and nothing is
+    silently overwritten.
+    """
+
+    def __init__(self, path: str = CHAT_FILE) -> None:
+        self.path = path
+        self._lock = threading.Lock()
+        self._data = None
+
+    # -- disk ---------------------------------------------------------
+    def _blank(self):
+        return {"version": 1, "projects": {}}
+
+    def _load(self):
+        if self._data is not None:
+            return self._data
+        data = self._blank()
+        try:
+            with open(self.path, "r", encoding="utf-8") as fh:
+                raw = json.load(fh)
+            if isinstance(raw, dict) and isinstance(raw.get("projects"), dict):
+                data["projects"] = {
+                    key: [row for row in rows if isinstance(row, dict)]
+                    for key, rows in raw["projects"].items()
+                    if isinstance(rows, list)
+                }
+        except FileNotFoundError:
+            pass
+        except (ValueError, OSError) as exc:
+            print("  chat history unreadable ({}), moved aside".format(exc), file=sys.stderr)
+            try:
+                os.replace(self.path, self.path + ".broken")
+            except OSError:
+                pass
+        self._data = data
+        return data
+
+    def _save(self, data):
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        tmp = self.path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=1)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, self.path)
+
+    # -- api ----------------------------------------------------------
+    def thread(self, project: str):
+        with self._lock:
+            return list(self._load()["projects"].get(project, []))
+
+    def append(self, project: str, exchange: dict):
+        with self._lock:
+            data = self._load()
+            rows = data["projects"].setdefault(project, [])
+            rows.append(exchange)
+            del rows[:-CHAT_LIMIT]  # keep the newest CHAT_LIMIT exchanges
+            self._save(data)
+            return exchange
+
+    def clear(self, project: str) -> int:
+        with self._lock:
+            data = self._load()
+            rows = data["projects"].get(project, [])
+            data["projects"][project] = []
+            self._save(data)
+            return len(rows)
+
+
+CHAT = ChatStore()
 
 
 # --------------------------------------------------------------------------
@@ -361,6 +456,29 @@ def refused_extras(result, rag: InsightRAG, project: str):
     return extras
 
 
+def resolve_project(project):
+    """The project a request belongs to: the one it names, else the first one."""
+    rag = RAG.get(SETTINGS["default_provider"])
+    projects = rag.projects
+    if project:
+        if project not in projects:
+            raise ValueError("unknown project {!r} (available: {})".format(project, ", ".join(projects)))
+        return project
+    return projects[0] if projects else "default"
+
+
+def exchange_record(project: str, payload: dict) -> dict:
+    """One question and its answer, exactly as the page rendered it."""
+    return {
+        "id": "ex-" + uuid.uuid4().hex[:12],
+        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "project": project,
+        "question": payload.get("question") or "",
+        "status": payload.get("status") or "error",
+        "payload": payload,
+    }
+
+
 def ask_payload(question: str, project=None, provider=None):
     rag = RAG.get(provider or SETTINGS["default_provider"])
     projects = rag.projects
@@ -431,7 +549,7 @@ def error_payload(exc: Exception):
 # --------------------------------------------------------------------------
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "InsightRAG/1.0"
+    server_version = "Tally/1.0"
     protocol_version = "HTTP/1.1"
 
     # -- plumbing ------------------------------------------------------
@@ -465,6 +583,12 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "image/svg+xml"
         elif path.lower().endswith((".css", ".js")):
             ctype = "text/plain; charset=utf-8"
+        elif path.lower().endswith(".woff2"):
+            ctype = "font/woff2"
+        elif path.lower().endswith(".woff"):
+            ctype = "font/woff"
+        elif path.lower().endswith((".ttf", ".otf")):
+            ctype = "font/ttf"
         self._send(200, body, ctype)
 
     # -- routes --------------------------------------------------------
@@ -485,12 +609,28 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, bootstrap(project))
                 return
 
+            if path == "/api/chat":
+                params = parse_qs(parsed.query)
+                project = (params.get("project") or [None])[0]
+                project = resolve_project(project)
+                rows = CHAT.thread(project)
+                self._json(200, {"project": project, "count": len(rows), "exchanges": rows})
+                return
+
             if path == "/api/health":
                 self._json(200, {"ok": True})
                 return
 
             if path == "/favicon.ico":
                 self._send(204, b"", "image/x-icon")
+                return
+
+            if path.startswith("/static/"):
+                target = os.path.normpath(os.path.join(WEB_DIR, path.lstrip("/")))
+                if target.startswith(WEB_DIR + os.sep) and os.path.isfile(target):
+                    self._file(target)
+                    return
+                self._json(404, {"status": "error", "title_ar": "الملف مش موجود", "message": path})
                 return
 
             if path.startswith("/pages/"):
@@ -511,7 +651,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path != "/ask":
+        if path not in ("/ask", "/api/chat/clear"):
             self._json(404, {"status": "error", "title_ar": "المسار مش موجود", "message": path})
             return
         try:
@@ -521,6 +661,15 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(raw.decode("utf-8") or "{}")
             except ValueError as exc:
                 self._json(400, error_payload(ValueError("bad JSON body: {}".format(exc))))
+                return
+            if not isinstance(body, dict):
+                body = {}
+
+            project = resolve_project(str(body.get("project") or "").strip() or None)
+
+            if path == "/api/chat/clear":
+                removed = CHAT.clear(project)
+                self._json(200, {"status": "ok", "project": project, "cleared": removed})
                 return
 
             question = str(body.get("question") or "").strip()
@@ -533,7 +682,11 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
 
-            payload = ask_payload(question, body.get("project"), body.get("provider"))
+            payload = ask_payload(question, project, body.get("provider"))
+            # saved before it is returned: a reload, another browser or a restart
+            # of this server shows the same thread.
+            exchange = CHAT.append(project, exchange_record(project, payload))
+            payload["exchange"] = {"id": exchange["id"], "ts": exchange["ts"], "project": project}
             self._json(200, payload)
         except (ValueError, CardError) as exc:
             self._json(400, error_payload(exc))
@@ -543,7 +696,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Serve the Insight RAG page")
+    parser = argparse.ArgumentParser(description="Serve the Tally page")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--provider", default=os.environ.get("INSIGHT_RAG_PROVIDER", "mock"),
@@ -569,10 +722,11 @@ def main(argv=None):
         return 2
 
     url = "http://{}:{}".format("localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host, args.port)
-    print("Insight RAG page: {}".format(url))
+    print("Tally page: {}".format(url))
     print("  projects: {}  (default: {})".format(", ".join(p["id"] for p in boot["projects"]), boot["project"]))
     print("  model   : {}".format(SETTINGS["default_provider"]))
     print("  cards   : {}".format(os.path.join(CARDS_DIR)))
+    print("  chat    : {}".format(CHAT_FILE))
     print("  Ctrl+C to stop")
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
