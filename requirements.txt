@@ -1,0 +1,4 @@
+# The core (retrieval, agents, guardrails, the six tests, the CLI and the web
+# page in web/ + serve.py) is pure Python 3.10+ standard library: nothing below
+# is needed to run it. Install this line only if you want the Streamlit app.
+streamlit>=1.30  # only for the optional app.py demo
