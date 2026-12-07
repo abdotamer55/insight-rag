@@ -21,7 +21,7 @@ from insight_rag.pipeline import InsightRAG  # noqa: E402
 
 CARDS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "cards")
 
-st.set_page_config(page_title="Insight RAG", page_icon="🗂️", layout="wide")
+st.set_page_config(page_title="Tally", page_icon="🗂️", layout="wide")
 
 st.sidebar.header("Settings")
 cards_dir = st.sidebar.text_input("Cards folder", CARDS_DIR)
@@ -59,7 +59,7 @@ except Exception as exc:  # card schema errors, missing API key
     st.error(f"Could not load the system: {exc}")
     st.stop()
 
-st.title("Insight RAG")
+st.title("Tally")
 st.caption("Multi-agent retrieval over insight cards: Retriever -> Analyst -> Critic, with a bounded retry loop.")
 
 project = st.selectbox("Project", ["all"] + rag.projects)
