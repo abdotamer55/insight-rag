@@ -1,6 +1,9 @@
-# Insight RAG: multi-agent retrieval over insight cards
+# Tally: multi-agent retrieval over insight cards
 
-A small system that answers questions about a data-analysis project from
+The project is called **Tally**, from the tally you keep by hand: the system
+answers from the numbers you counted and wrote down, and from nothing else.
+
+It is a small system that answers questions about a data-analysis project from
 **insight cards** you wrote yourself, with citations, and refuses when the cards
 do not cover the question. Point it at a folder of cards and it answers from
 those. No vector database, no external service, no API key: the core is pure
@@ -65,19 +68,29 @@ reported and not written. The format, the rules, and a worked before/after:
 
 ## The page
 
-![The Ask page, answered state](assets/ui-answered.png)
+![The Tally page: a question and its answer in one thread](assets/ui-answered.png)
 
-A question bar in the middle, the answer with citation chips, the numbers and the
-so-what from the card that answered, and the dashboard page the answer came from
-on the side.
+The page is a chat thread. Your question sits on the right, the answer on the left
+with its citation chips, the numbers and the so-what taken from the card that
+answered, and the dashboard page that answer came from one click below it. Every
+answer keeps the card IDs it was built from, so the card that answered is never
+hidden.
+
+The thread is saved on the server, one thread per project, in
+`data/chat_history.json`: reload the page, open it in another browser, or stop and
+start `serve.py`, and the same conversation comes back. **محادثة جديدة** starts a
+clean one.
+
+The page is set in the Cairo font, bundled in `web/static/fonts/` and served by
+`serve.py` itself, so it renders the same with the network off.
 
 Ask in Arabic and the whole card comes back Arabic:
 
 ![The same page answering an Arabic question](assets/ui-arabic-answered.png)
 
-The strip under the answer names the English query the system actually searched
-(`Cairo highest price what`), and `assets/ui-arabic-trace.png` shows the `trace`
-panel with that internal query and the English answer the Analyst wrote before the
+The `trace` row under the answer names the English query the system actually
+searched (`Cairo highest price what`), and `assets/ui-arabic-trace.png` shows it
+open, with that internal query and the English answer the Analyst wrote before the
 Arabic one was rendered. `python3 serve.py` is all it takes; see
 [docs/WEB_APP.md](docs/WEB_APP.md) for the states, the dashboard screenshots and
 how to point a Power BI button at it.
@@ -162,6 +175,7 @@ insight-rag/
 │   └── test_new_project.py   the scaffolder: creates, refuses, stays isolated
 └── web/
     ├── index.html            the page: one file, no CDN, no external fonts
+    ├── static/fonts/         Cairo bundled as two woff2 files, served locally
     └── pages/                dashboard screenshots, one folder per project
         ├── demo_houses/
         └── demo_retail/
