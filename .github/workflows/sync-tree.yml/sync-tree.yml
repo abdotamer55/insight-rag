@@ -1,0 +1,42 @@
+name: sync-tree
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  sync:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync the repo tree from the project zip
+        env:
+          ZIP_URL: https://drive.google.com/uc?export=download&id=1sdZP9ThlDGDNX_v_n12ZThW4B5_5AXyA
+        run: |
+          set -euo pipefail
+          curl -sSL --retry 3 -o /tmp/p.zip "$ZIP_URL"
+          unzip -q /tmp/p.zip -d /tmp/p
+          rsync -a --delete \
+            --exclude '.git' --exclude '.github' \
+            --exclude 'data/cards/egypt_houses' \
+            --exclude 'tools/egypt_houses_stats.py' \
+            /tmp/p/insight-rag/ ./
+          git checkout HEAD -- data/cards/README.md insight_rag/lang.py
+          python3 - <<'PY'
+          import io
+          p = 'README.md'
+          s = io.open(p, encoding='utf-8').read()
+          marker = "`data/cards/egypt_houses` is the exception:"
+          i = s.find(marker)
+          if i != -1:
+              j = s.find('\n\n', i)
+              s = s[:i] + (s[j + 2:] if j != -1 else '')
+              io.open(p, 'w', encoding='utf-8').write(s)
+          PY
+          rm -f .github/workflows/sync-tree.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Add insights.md to cards converter'
+          git push
