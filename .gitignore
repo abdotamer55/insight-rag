@@ -6,3 +6,6 @@ venv/
 .env.*
 !.env.example
 .DS_Store
+data/chat_history.json
+data/chat_history.json.tmp
+data/chat_history.json.broken
