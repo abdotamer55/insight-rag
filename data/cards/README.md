@@ -17,5 +17,5 @@ Numbers are invented. `HS-004` deliberately contains a hidden injected
 instruction so the untrusted-text guardrail has something to catch.
 
 Your own cards go in a new folder next to these, for example
-`data/cards/egypt_house_prices/`. Do not edit these demo cards; delete the
-folders once you have your own if you prefer a clean deliverable.
+`data/cards/my_project/`. Do not edit these demo cards; delete the demo folders
+once you have your own if you prefer a clean deliverable.
