@@ -38,13 +38,23 @@ the Critic's verdict and the full trace of who did what.
 
 ## Use this on your own project
 
-One plain markdown file in, ready cards out, then ask:
+One command makes the folders and a starter file for a new project:
 
 ```bash
-python3 tools/make_cards.py examples/insights.md   # -> data/cards/my_project/MP-001.md, MP-002.md
-python3 serve.py                                   # http://localhost:8000
+python3 tools/new_project.py cars     # data/cards/cars/_insights.md + web/pages/cars/
+```
+
+Fill that file in, then one plain markdown file in, ready cards out, then ask:
+
+```bash
+python3 tools/make_cards.py data/cards/cars/_insights.md   # -> CAR-001.md, CAR-002.md ...
+python3 serve.py                                           # http://localhost:8000
 # open the page, pick your project, ask a question
 ```
+
+Starting on your own machine for the first time? [LOCAL_START.md](LOCAL_START.md)
+is the same path in Arabic, step by step, including how many files a new dataset
+adds (none of the existing ones change).
 
 `examples/insights.md` is the file to copy: `# Project: <slug>` at the top, one
 `## ` heading per insight, then `page:`, `metric:`, `evidence:` bullets, `method:`
@@ -110,6 +120,7 @@ Three guardrails run at the three places where things actually go wrong:
 ```
 insight-rag/
 ├── README.md
+├── LOCAL_START.md            the same steps in Arabic, for a first local run
 ├── serve.py                  the page's server: stdlib http.server, no framework
 ├── app.py                    optional Streamlit UI
 ├── requirements.txt          nothing for the core; streamlit for app.py only
@@ -119,6 +130,7 @@ insight-rag/
 ├── examples/
 │   └── insights.md           one plain file -> cards, the copy-me template
 ├── tools/
+│   ├── new_project.py        one command: a new project's folders + starter insights.md
 │   └── make_cards.py         insights.md -> data/cards/<project>/<ID>.md
 ├── data/
 │   └── cards/                one folder per project, one markdown file per insight
@@ -146,7 +158,8 @@ insight-rag/
 │   └── test_suite.py         the six cases and their pass/fail checks
 ├── tests/
 │   ├── run_tests.py          the six test questions plus the language check
-│   └── test_make_cards.py    the converter: converts, refuses, answers
+│   ├── test_make_cards.py    the converter: converts, refuses, answers
+│   └── test_new_project.py   the scaffolder: creates, refuses, stays isolated
 └── web/
     ├── index.html            the page: one file, no CDN, no external fonts
     └── pages/                dashboard screenshots, one folder per project
@@ -157,11 +170,17 @@ insight-rag/
 ## Adding your own project (no code change)
 
 ```bash
-mkdir -p data/cards/my_project
-cp docs/cards_template.md data/cards/my_project/MY-001.md   # then edit it
+python3 tools/new_project.py my_project                      # folders + starter insights.md
+# fill in data/cards/my_project/_insights.md, then:
+python3 tools/make_cards.py data/cards/my_project/_insights.md
 python3 -m insight_rag.cli projects                          # my_project appears
 python3 -m insight_rag.cli ask "your question" --project my_project
 ```
+
+Nothing else changes: no code, no config, no existing file. The scaffolder refuses
+a slug that already has cards or a pages folder, so it never overwrites a project.
+If you would rather write the cards by hand, `docs/cards_template.md` is the shape
+and `data/cards/my_project/MY-001.md` the place.
 
 The loader enforces the schema (`insight_rag/cards.py`): front matter with `id`,
 `project`, `page`, `metric`, `date_range`, `source`; sections `Statement`,

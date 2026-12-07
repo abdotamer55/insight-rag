@@ -34,6 +34,17 @@ python3 -m insight_rag.cli ask "إيه أعلى سعر للمتر في القا�
 
 ## 3) تحط كروت مشروعك انت
 
+أسرع طريقة، أمر واحد بيعمل الفولدرات وملف إنسايتس جاهز للكتابة:
+
+```bash
+python3 tools/new_project.py egypt_house_prices
+```
+
+بعدين املأ `data/cards/egypt_house_prices/_insights.md` وشغّل
+`python3 tools/make_cards.py data/cards/egypt_house_prices/_insights.md`.
+
+ولو عايز تكتب الكروت بإيدك واحدة واحدة:
+
 1. اعمل فولدر: `data/cards/egypt_house_prices/`
 2. انسخ `docs/cards_template.md` وسمّي الملف `EH-001.md` وعدّل المحتوى.
 3. كرر لكل إنسایت (كارت واحد لكل إنسایت، مش لكل صفحة).
