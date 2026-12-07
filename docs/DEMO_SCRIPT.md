@@ -3,10 +3,16 @@
 Everything below runs offline with no API key.
 
 Two ways to give it: the terminal (sections 1-5, the same commands the tests use)
-or the page (`python3 serve.py`, then ask the same questions in the bar). The page
-shows the same answer, the same Critic verdict and the same trace, plus the
-dashboard page the answer came from; the terminal shows the retrieved scores more
-clearly. Pick one and stay in it.
+or the page (`python3 serve.py`, then ask the same questions in the thread). The
+page shows the same answer, the same Critic verdict and the same trace, plus the
+dashboard page the answer came from under each answer; the terminal shows the
+retrieved scores more clearly. Pick one and stay in it.
+
+If you give it on the page: ask the four questions below in order, and the thread
+keeps them all on screen, which is the point of the chat. The thread is saved on
+the server, so it is still there after a reload. Before the session starts, press
+**محادثة جديدة** if you do not want earlier practice questions in front of the
+viewer.
 
 ## 1. Show the shape (20s)
 
