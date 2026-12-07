@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Dict, List
 
@@ -245,3 +246,138 @@ def load_cards(root: str) -> List[Card]:
             raise CardError(f"duplicate card id {card.id!r}: {ids[card.id]} and {card.path}")
         ids[card.id] = card.path
     return cards
+
+
+# --------------------------------------------------------------------------
+# consistency validation
+# --------------------------------------------------------------------------
+
+@dataclass
+class CardIssues:
+    """What a card gets wrong. ``errors`` block a card, ``warnings`` do not."""
+
+    errors: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+    def lines(self) -> List[str]:
+        return ["error: " + e for e in self.errors] + ["warning: " + w for w in self.warnings]
+
+
+def _meta_numbers(card: Card) -> List[str]:
+    """Numbers in the front matter, e.g. the years inside ``date_range``."""
+    return extract_numbers(" ".join([card.page, card.metric, card.date_range, card.source]))
+
+
+def _derived_from(number: str, values: List[str]) -> bool:
+    """True when ``number`` is a difference or a ratio of two evidence numbers.
+
+    "AOV fell 8%, from 1,850 to 1,700" states a figure the dashboard never
+    printed: it is derived from two numbers that are in Evidence. That is a
+    normal insight sentence, so it must not be refused. A number that no pair of
+    evidence numbers produces, and that appears nowhere else in the card, is a
+    typo or an invented figure, and that is refused.
+    """
+    try:
+        target = float(number)
+    except ValueError:
+        return False
+    numbers = []
+    for value in values:
+        try:
+            numbers.append(float(value))
+        except ValueError:
+            continue
+    for i, a in enumerate(numbers):
+        for b in numbers[i + 1:]:
+            candidates = [abs(a - b)]
+            for x, y in ((a, b), (b, a)):
+                if y:
+                    candidates += [abs(x - y) / abs(y), abs(x - y) / abs(y) * 100, x / y, x / y * 100]
+            for candidate in candidates:
+                if abs(candidate - target) <= max(0.05, 0.05 * abs(target)):
+                    return True
+    return False
+
+
+def validate_card(card: Card, strict: bool = False) -> CardIssues:
+    """Consistency checks on a parsed card, beyond the schema ``parse_card`` enforces.
+
+    This is what ``tools/make_cards.py`` runs before it writes a generated card,
+    so a card the system would answer badly from is never written.
+
+    Errors (the card is refused):
+
+    * a number in the Statement that the card does not support: it appears
+      nowhere in Evidence, Method, So what or the front matter, and no pair of
+      Evidence numbers produces it (see ``_derived_from``). That is a typo or an
+      invented figure, and no reader or Critic can check an answer built from it.
+    * a number used in an Arabic section more often than it appears in the
+      English card. That is translation drift: 32,000 written where the English
+      says 32,500.
+    * empty Evidence.
+
+    Warnings (the card is written, the gap is named):
+
+    * a Statement number that is in the card but not in Evidence. The guide asks
+      for it in Evidence; a derived figure often is not there, and the demo cards
+      themselves work this way, so it does not block by default.
+    * an Arabic block with ``statement_ar`` but no ``evidence_ar``, which leaves
+      the Arabic answer without evidence bullets.
+
+    ``strict=True`` promotes the first warning to an error, for cards that are the
+    graded deliverable rather than a first draft.
+    """
+    issues = CardIssues()
+
+    statement = card.section("statement")
+    evidence = card.section("evidence")
+    statement_numbers = extract_numbers(statement)
+    evidence_numbers = extract_numbers(evidence)
+
+    if not evidence.strip():
+        issues.errors.append("Evidence is empty")
+
+    supported = set(evidence_numbers)
+    supported |= set(extract_numbers(card.section("method")))
+    supported |= set(extract_numbers(card.section("so_what")))
+    supported |= set(_meta_numbers(card))
+
+    for number in dict.fromkeys(statement_numbers):
+        if number not in supported and not _derived_from(number, evidence_numbers):
+            issues.errors.append(
+                "number %s is in the Statement but the card does not support it "
+                "(add it to Evidence)" % number
+            )
+        elif number not in evidence_numbers:
+            if strict:
+                issues.errors.append("number %s is in the Statement but not in Evidence (strict)" % number)
+            else:
+                issues.warnings.append("number %s is in the Statement but not in Evidence" % number)
+
+    if card.has_arabic():
+        english = list(_meta_numbers(card))
+        for name in REQUIRED_SECTIONS:
+            english += extract_numbers(card.section(name))
+        english_counts = Counter(english)
+        for name in ARABIC_SECTIONS:
+            text = card.section(name)
+            if not text.strip():
+                continue
+            for number, count in Counter(extract_numbers(text)).items():
+                if count > english_counts.get(number, 0):
+                    issues.errors.append(
+                        "number %s in %s does not match the English card "
+                        "(used %d time(s) in Arabic, %d in English)"
+                        % (number, name, count, english_counts.get(number, 0))
+                    )
+        if not card.section("evidence_ar").strip():
+            issues.warnings.append(
+                "Arabic block has statement_ar but no evidence_ar "
+                "(the Arabic answer will carry no evidence bullets)"
+            )
+
+    return issues

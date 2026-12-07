@@ -36,6 +36,23 @@ python3 -m insight_rag.cli ask "Which city has the highest median price per squa
 That prints the retrieved cards with their scores, the answer with its citations,
 the Critic's verdict and the full trace of who did what.
 
+## Use this on your own project
+
+One plain markdown file in, ready cards out, then ask:
+
+```bash
+python3 tools/make_cards.py examples/insights.md   # -> data/cards/my_project/MP-001.md, MP-002.md
+python3 serve.py                                   # http://localhost:8000
+# open the page, pick your project, ask a question
+```
+
+`examples/insights.md` is the file to copy: `# Project: <slug>` at the top, one
+`## ` heading per insight, then `page:`, `metric:`, `evidence:` bullets, `method:`
+and `so what:`, plus the optional Arabic block. Every card is read back through
+the same parser and validator the pipeline uses, so a card that would fail is
+reported and not written. The format, the rules, and a worked before/after:
+[docs/MAKE_CARDS.md](docs/MAKE_CARDS.md).
+
 ## The page
 
 ![The Ask page, answered state](assets/ui-answered.png)
@@ -99,6 +116,10 @@ insight-rag/
 ├── .env.example              optional model keys, never committed
 ├── .gitignore
 ├── assets/                   pipeline diagram and page screenshots
+├── examples/
+│   └── insights.md           one plain file -> cards, the copy-me template
+├── tools/
+│   └── make_cards.py         insights.md -> data/cards/<project>/<ID>.md
 ├── data/
 │   └── cards/                one folder per project, one markdown file per insight
 │       ├── demo_houses/      HS-001 .. HS-006
@@ -110,6 +131,7 @@ insight-rag/
 │   ├── WEB_APP.md            the page, the dashboard panel, the Power BI button
 │   ├── DEMO_SCRIPT.md        what to show and say
 │   ├── GUIDE_MAKING_CARDS.md how to turn one dashboard page into cards
+│   ├── MAKE_CARDS.md         one insights.md -> cards: format, rules, before/after
 │   ├── QUICKSTART_AR.md      the quickstart in Arabic
 │   └── cards_template.md     copy this to start a new card
 ├── insight_rag/
@@ -123,7 +145,8 @@ insight-rag/
 │   ├── retrieval.py          BM25 + project metadata filter (the RAG-lite tool)
 │   └── test_suite.py         the six cases and their pass/fail checks
 ├── tests/
-│   └── run_tests.py          the six test questions plus the language check
+│   ├── run_tests.py          the six test questions plus the language check
+│   └── test_make_cards.py    the converter: converts, refuses, answers
 └── web/
     ├── index.html            the page: one file, no CDN, no external fonts
     └── pages/                dashboard screenshots, one folder per project
@@ -150,7 +173,9 @@ and city names stay identical between the two languages. Files starting with `_`
 the project up on reload, and its suggestion chips come from the new cards.
 
 `docs/GUIDE_MAKING_CARDS.md` is the procedure for turning one dashboard page into
-cards, including what makes a card answerable.
+cards, including what makes a card answerable. If you would rather write one
+plain file than card files, `python3 tools/make_cards.py insights.md` converts it
+for you: see [docs/MAKE_CARDS.md](docs/MAKE_CARDS.md).
 
 ## Known limitation: aggregation
 
@@ -199,6 +224,7 @@ catches exactly that.
 | [docs/WEB_APP.md](docs/WEB_APP.md) | the page, its five states, dashboard screenshots, the Power BI button |
 | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | the demo, in order, with what to say |
 | [docs/GUIDE_MAKING_CARDS.md](docs/GUIDE_MAKING_CARDS.md) | dashboard page -> cards, step by step |
+| [docs/MAKE_CARDS.md](docs/MAKE_CARDS.md) | one `insights.md` -> cards: the format, the rules, a worked before/after |
 | [docs/QUICKSTART_AR.md](docs/QUICKSTART_AR.md) | the quickstart in Arabic |
 
 ## Demo data warning
@@ -210,3 +236,4 @@ recommendations) so that replacing them with real cards is a copy-and-edit job,
 and so that the project-agnostic claim is testable: same code, two card sets,
 filtered by `project`. The dashboard images in `web/pages/` are generated
 placeholders that say so in the corner; replace them with real screenshots.
+

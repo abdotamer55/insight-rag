@@ -3,6 +3,10 @@
 The system answers from cards, so the quality of the demo is the quality of the
 cards. One card per **insight**, not per page and not per chart.
 
+If you would rather write one plain `insights.md` and let a script make the card
+files, `python3 tools/make_cards.py insights.md` does exactly this procedure for
+you: [MAKE_CARDS.md](MAKE_CARDS.md).
+
 ## Why not one card per page
 
 A dashboard page contains several visuals, axis labels and numbers that mean
