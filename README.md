@@ -236,4 +236,3 @@ recommendations) so that replacing them with real cards is a copy-and-edit job,
 and so that the project-agnostic claim is testable: same code, two card sets,
 filtered by `project`. The dashboard images in `web/pages/` are generated
 placeholders that say so in the corner; replace them with real screenshots.
-
