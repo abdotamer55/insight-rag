@@ -448,7 +448,7 @@ def convert(
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="make_cards.py",
-        description="Turn one insights.md into insight cards for the Insight RAG pipeline.",
+        description="Turn one insights.md into insight cards for the Tally pipeline.",
     )
     parser.add_argument("source", help="the insights markdown file, e.g. examples/insights.md")
     parser.add_argument("--project", help="project slug; default: the '# Project:' line in the file")
