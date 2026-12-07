@@ -1,0 +1,84 @@
+name: sync-tally
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  sync:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync the template tree from the project zip
+        env:
+          ZIP_URL: https://drive.google.com/uc?export=download&id=1sdZP9ThlDGDNX_v_n12ZThW4B5_5AXyA
+        run: |
+          set -euo pipefail
+          curl -sSL --retry 3 -o /tmp/p.zip "$ZIP_URL"
+          unzip -q /tmp/p.zip -d /tmp/p
+          rsync -a --delete \
+            --exclude '.git' --exclude '.github' \
+            --exclude 'data/cards/egypt_houses' \
+            --exclude 'web/pages/egypt_houses' \
+            --exclude 'tools/egypt_houses_stats.py' \
+            --exclude 'data/chat_history.json*' \
+            /tmp/p/insight-rag/ ./
+          git checkout HEAD -- insight_rag/lang.py
+          python3 - <<'PY'
+          import io
+
+          def cut_line(text, needle):
+              lines = text.split('\n')
+              idx = [i for i, l in enumerate(lines) if needle in l]
+              assert len(idx) == 1, (needle, len(idx))
+              del lines[idx[0]]
+              return '\n'.join(lines)
+
+          def swap(text, old, new):
+              assert old in text, old
+              return text.replace(old, new, 1)
+
+          p = 'README.md'
+          s = io.open(p, encoding='utf-8').read()
+          s = cut_line(s, 'egypt_houses_stats.py every number of the EH cards')
+          s = swap(s, '│   ├── make_cards.py', '│   └── make_cards.py')
+          s = cut_line(s, 'egypt_houses/     EH-001 .. EH-015')
+          s = swap(s, '        ├── demo_retail/', '        └── demo_retail/')
+          s = cut_line(s, '└── egypt_houses/       the three real Power BI pages')
+          i = s.find('`data/cards/egypt_houses` is the exception:')
+          assert i != -1
+          s = s[:i].rstrip('\n') + '\n'
+          assert 'egypt_houses' not in s
+          io.open(p, 'w', encoding='utf-8').write(s)
+
+          p = 'data/cards/README.md'
+          s = io.open(p, encoding='utf-8').read()
+          s = swap(s, '# Cards\n\n`egypt_houses/` is real analysis. The two `demo_*` folders are **sample data**.\n',
+                   '# Demo cards (invented data)\n\nBoth folders here are **sample data**, not real analysis:\n')
+          i = s.find('## egypt_houses - the real set')
+          j = s.find('Your own cards go in a new folder next to these')
+          assert i != -1 and j > i
+          s = s[:i] + s[j:]
+          assert 'egypt_houses' not in s
+          io.open(p, 'w', encoding='utf-8').write(s)
+
+          p = 'docs/WEB_APP.md'
+          s = io.open(p, encoding='utf-8').read()
+          s = swap(s, 'on `egypt_houses` never shows up under `demo_retail`.',
+                   'on `demo_houses` never shows up under `demo_retail`.')
+          s = swap(s, '"projects": {"egypt_houses": [\n   {"id": "ex-...", "ts": "2026-12-07T19:05:23+00:00", "project": "egypt_houses",',
+                   '"projects": {"demo_retail": [\n   {"id": "ex-...", "ts": "2026-12-07T19:05:23+00:00", "project": "demo_retail",')
+          s = swap(s, 'the corner; replace them with your own Power BI screenshots. `web/pages/egypt_houses/`\nis a real set: `home.png`, `data.png` and `analysis.png` are the three pages of the\nEgypt Houses report, and its `Model` card has no screenshot because that one comes\nfrom the notebook, so the panel names the path instead.',
+                   'the corner; replace them with your own Power BI screenshots.')
+          s = swap(s, 'http://localhost:8000/?project=egypt_houses&q=...&q=...',
+                   'http://localhost:8000/?project=demo_retail&q=...&q=...')
+          assert 'egypt' not in s.lower()
+          io.open(p, 'w', encoding='utf-8').write(s)
+          PY
+          rm -f .github/workflows/sync-tally.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Sync the template with the Tally chat UI and its docs'
+          git push
